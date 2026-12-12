@@ -1,0 +1,968 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>MeshLink — Offline Disaster Mesh Messaging</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet" />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+    </style>
+    <style>
+      :root{
+        --bg:#edf1ec; --panel:#ffffff; --panel-2:#f4f7f2; --ink:#152219; --muted:#5b6d60;
+        --line:#d3dcd0; --line-strong:#b9c8b6;
+        --green:#0d7a4c; --green-bright:#0fa968; --green-soft:#dff2e6;
+        --blue:#1d63d8; --blue-soft:#dfeafc;
+        --amber:#a96f06; --amber-soft:#f7ead0;
+        --red:#cf352a; --red-soft:#fbe3e0;
+        --violet:#6d4fc2;
+        --shadow:0 10px 30px rgba(21,34,25,.08);
+        --stage-bg:#f7faf5;
+        --phone-body:#1c2a20; --phone-screen:#e9f4ec; --phone-ink:#17301f;
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --bg:#090e0b; --panel:#111813; --panel-2:#0d130e; --ink:#e7f0e8; --muted:#93a695;
+          --line:#243126; --line-strong:#33452f;
+          --green:#3ecf8e; --green-bright:#4fe3a1; --green-soft:#123527;
+          --blue:#6ea8ff; --blue-soft:#16283f;
+          --amber:#f2b04a; --amber-soft:#33270f;
+          --red:#ff6b5e; --red-soft:#3a1712;
+          --violet:#b39af5;
+          --shadow:0 10px 30px rgba(0,0,0,.45);
+          --stage-bg:#0c120d;
+          --phone-body:#2a3a2e; --phone-screen:#16241a; --phone-ink:#cfe8d4;
+        }
+      }
+      *{ box-sizing:border-box; }
+      html{ scroll-behavior:smooth; }
+      body{
+        margin:0; background:var(--bg); color:var(--ink);
+        font-family:"Archivo","Noto Sans Devanagari",system-ui,sans-serif;
+        -webkit-font-smoothing:antialiased;
+      }
+      .mono{ font-family:"IBM Plex Mono",ui-monospace,monospace; }
+      .wrap{ max-width:1180px; margin:0 auto; padding:0 18px; }
+
+      /* ---------- intro strip ---------- */
+      .intro{ padding:26px 0 6px; }
+      .intro h1{ font-size:clamp(1.55rem,4.5vw,2.5rem); line-height:1.08; margin:0 0 8px; font-weight:800; letter-spacing:-.02em; }
+      .intro h1 .accent{ color:var(--green); }
+      .intro p{ margin:0; max-width:64ch; color:var(--muted); font-size:1rem; line-height:1.55; }
+      .status-strip{
+        display:flex; flex-wrap:wrap; gap:8px; margin:16px 0 4px;
+      }
+      .chip{
+        display:inline-flex; align-items:center; gap:7px;
+        font-family:"IBM Plex Mono",monospace; font-size:.72rem; font-weight:600; letter-spacing:.04em;
+        padding:7px 11px; border:1px solid var(--line); border-radius:999px; background:var(--panel);
+      }
+      .dot{ width:8px; height:8px; border-radius:50%; flex:none; }
+      .dot.down{ background:var(--red); box-shadow:0 0 0 3px var(--red-soft); }
+      .dot.on{ background:var(--green-bright); box-shadow:0 0 0 3px var(--green-soft); }
+      .dot.blue{ background:var(--blue); box-shadow:0 0 0 3px var(--blue-soft); }
+      .chip.down{ color:var(--red); border-color:var(--red); }
+
+      /* ---------- dashboard layout ---------- */
+      .dash{ display:grid; grid-template-columns:1fr; gap:16px; margin-top:14px; }
+      @media (min-width:960px){
+        .dash{ grid-template-columns:minmax(0,1fr) 330px; align-items:start; }
+      }
+      .card{
+        background:var(--panel); border:1px solid var(--line); border-radius:18px;
+        box-shadow:var(--shadow);
+      }
+      .card-head{
+        display:flex; align-items:center; justify-content:space-between; gap:10px;
+        padding:14px 18px 0;
+      }
+      .card-head h2{ font-size:.95rem; margin:0; font-weight:700; letter-spacing:.01em; }
+      .card-head .tag{ font-family:"IBM Plex Mono",monospace; font-size:.68rem; color:var(--muted); letter-spacing:.06em; }
+
+      /* ---------- stage ---------- */
+      .stage{ padding:6px 6px 2px; }
+      .stage svg{ width:100%; height:auto; display:block; }
+      .stage-bg{ fill:var(--stage-bg); }
+      .grid-line{ stroke:var(--line); stroke-width:1; opacity:.55; }
+      .link-line{ stroke-width:3; fill:none; stroke-linecap:round; stroke-dasharray:7 7; animation:flow 1.1s linear infinite; }
+      .link-bt{ stroke:var(--blue); }
+      .link-wifi{ stroke:var(--green); }
+      .link-gw{ stroke:var(--violet); }
+      .link-group.down .link-line{ stroke:var(--line-strong); animation:none; stroke-dasharray:3 8; }
+      @keyframes flow{ to{ stroke-dashoffset:-14; } }
+      .hop-pill rect{ fill:var(--panel); stroke:var(--line-strong); }
+      .hop-pill text{ font-family:"IBM Plex Mono",monospace; font-size:11.5px; font-weight:600; fill:var(--ink); }
+      .hop-pill .range{ fill:var(--muted); font-weight:400; font-size:9.5px; }
+      .link-x{ font-family:"IBM Plex Mono",monospace; font-size:15px; font-weight:700; fill:var(--red); opacity:0; }
+      .link-group.down .link-x{ opacity:1; }
+      .phone-body{ fill:var(--phone-body); }
+      .phone-screen{ fill:var(--phone-screen); transition:fill .3s; }
+      .node text{ font-family:"IBM Plex Mono",monospace; }
+      .scr-name{ font-size:12px; font-weight:600; fill:var(--phone-ink); }
+      .scr-state{ font-size:10.5px; fill:var(--phone-ink); opacity:.85; }
+      .scr-sub{ font-size:9.5px; fill:var(--phone-ink); opacity:.6; }
+      .node .st-dot{ transition:fill .25s; }
+      .node-name{ font-size:15px; font-weight:700; fill:var(--ink); font-family:"Archivo",sans-serif; }
+      .node-role{ font-size:11.5px; fill:var(--muted); font-family:"IBM Plex Mono",monospace; }
+      .node.offline .phone-body{ fill:#5a1610; }
+      @media (prefers-color-scheme: dark){ .node.offline .phone-body{ fill:#5c231c; } }
+      .node.offline .phone-screen{ fill:var(--red-soft); }
+      .qbadge circle{ fill:var(--amber); stroke:var(--panel); stroke-width:2; }
+      .qbadge text{ font-size:12px; font-weight:700; fill:#fff; }
+      .gw-body{ fill:var(--phone-body); }
+      .gw-screen{ fill:var(--phone-screen); }
+      .gw-arc{ fill:none; stroke:var(--violet); stroke-width:3; stroke-linecap:round; }
+      .packet rect{ stroke:var(--panel); stroke-width:1.5; }
+      .packet text{ font-family:"IBM Plex Mono",monospace; font-size:10px; font-weight:700; fill:#fff; }
+      .packet.dup{ opacity:.45; }
+      .packet.dup rect{ stroke-dasharray:3 3; }
+
+      /* path trace */
+      .trace{
+        display:flex; align-items:center; flex-wrap:wrap; gap:6px;
+        padding:12px 18px 16px; border-top:1px dashed var(--line);
+      }
+      .trace .lbl{ font-family:"IBM Plex Mono",monospace; font-size:.68rem; letter-spacing:.07em; color:var(--muted); margin-right:2px; }
+      .tchip{
+        font-family:"IBM Plex Mono",monospace; font-size:.72rem; font-weight:600;
+        padding:5px 10px; border-radius:8px; border:1px solid var(--line); color:var(--muted);
+        background:var(--panel-2); transition:all .25s;
+      }
+      .tchip.lit{ background:var(--green-soft); border-color:var(--green); color:var(--green); }
+      .tchip.held{ background:var(--amber-soft); border-color:var(--amber); color:var(--amber); }
+      .tarrow{ color:var(--muted); font-size:.8rem; }
+
+      /* ---------- compose panel ---------- */
+      .compose{ padding:16px 18px 18px; display:flex; flex-direction:column; gap:13px; }
+      .compose h2{ font-size:.95rem; margin:0; font-weight:700; }
+      .compose label.flabel{ font-family:"IBM Plex Mono",monospace; font-size:.68rem; letter-spacing:.07em; color:var(--muted); display:block; margin-bottom:6px; }
+      textarea{
+        width:100%; min-height:74px; resize:vertical; border:1px solid var(--line-strong); border-radius:12px;
+        background:var(--panel-2); color:var(--ink); padding:10px 12px; font:inherit; font-size:.95rem; line-height:1.45;
+      }
+      textarea:focus{ outline:2px solid var(--green); outline-offset:1px; }
+      .presets{ display:flex; flex-wrap:wrap; gap:6px; }
+      .preset{
+        border:1px solid var(--line); background:var(--panel-2); color:var(--ink);
+        border-radius:999px; padding:7px 11px; font-size:.78rem; cursor:pointer; min-height:36px;
+        font-family:inherit; text-align:left;
+      }
+      .preset:hover{ border-color:var(--green); }
+      .seg{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; }
+      .seg button{
+        border:1px solid var(--line-strong); background:var(--panel-2); color:var(--ink);
+        border-radius:10px; padding:9px 4px; font:inherit; font-size:.82rem; font-weight:600; cursor:pointer; min-height:40px;
+      }
+      .seg button[aria-pressed="true"]{ border-color:var(--green); background:var(--green-soft); color:var(--green); }
+      .seg button.p-sos[aria-pressed="true"]{ border-color:var(--red); background:var(--red-soft); color:var(--red); }
+      .seg button.p-urg[aria-pressed="true"]{ border-color:var(--amber); background:var(--amber-soft); color:var(--amber); }
+      .send-btn{
+        background:var(--green); color:#fff; border:none; border-radius:12px; width:100%;
+        padding:13px; font:inherit; font-size:1rem; font-weight:700; cursor:pointer; min-height:48px;
+      }
+      .send-btn:hover{ background:var(--green-bright); }
+      .send-btn:active{ transform:scale(.99); }
+      .lang-row{ display:flex; gap:6px; }
+      .lang-row button{
+        flex:1; border:1px solid var(--line-strong); background:var(--panel-2); color:var(--ink);
+        border-radius:10px; padding:8px; font:inherit; font-size:.85rem; font-weight:600; cursor:pointer; min-height:38px;
+      }
+      .lang-row button[aria-pressed="true"]{ background:var(--ink); color:var(--bg); border-color:var(--ink); }
+
+      /* scenario toggles */
+      .scenario{ padding:2px 18px 18px; display:flex; flex-direction:column; gap:9px; }
+      .scenario h3{ font-size:.8rem; margin:4px 0 2px; font-family:"IBM Plex Mono",monospace; letter-spacing:.07em; color:var(--muted); font-weight:600; }
+      .tgl-row{
+        display:flex; align-items:center; justify-content:space-between; gap:12px;
+        border:1px solid var(--line); border-radius:12px; padding:9px 12px; background:var(--panel-2);
+      }
+      .tgl-row .t-txt{ font-size:.86rem; line-height:1.35; }
+      .tgl-row .t-txt small{ display:block; color:var(--muted); font-size:.74rem; margin-top:1px; }
+      .switch{
+        flex:none; width:52px; height:32px; border-radius:999px; border:1px solid var(--line-strong);
+        background:var(--panel); position:relative; cursor:pointer; padding:0;
+      }
+      .switch::after{
+        content:""; position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%;
+        background:var(--muted); transition:all .2s;
+      }
+      .switch[aria-pressed="true"]{ background:var(--green-soft); border-color:var(--green); }
+      .switch[aria-pressed="true"]::after{ left:23px; background:var(--green); }
+      .switch.danger[aria-pressed="true"]{ background:var(--red-soft); border-color:var(--red); }
+      .switch.danger[aria-pressed="true"]::after{ background:var(--red); }
+
+      /* ---------- node cards ---------- */
+      .nodes{ display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-top:16px; }
+      @media (min-width:700px){ .nodes{ grid-template-columns:repeat(3,1fr); } }
+      @media (min-width:1000px){ .nodes{ grid-template-columns:repeat(5,1fr); } }
+      .ncard{ background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px 14px; box-shadow:var(--shadow); }
+      .ncard .n-top{ display:flex; justify-content:space-between; align-items:baseline; gap:6px; }
+      .ncard .n-name{ font-weight:700; font-size:.9rem; }
+      .ncard .n-state{ font-family:"IBM Plex Mono",monospace; font-size:.68rem; font-weight:600; letter-spacing:.03em; }
+      .ncard .n-state.ok{ color:var(--green); } .ncard .n-state.busy{ color:var(--blue); }
+      .ncard .n-state.wait{ color:var(--amber); } .ncard .n-state.off{ color:var(--red); }
+      .bat{ height:7px; border-radius:99px; background:var(--line); margin:9px 0 5px; overflow:hidden; }
+      .bat i{ display:block; height:100%; background:var(--green-bright); border-radius:99px; transition:width .5s; }
+      .bat i.low{ background:var(--amber); }
+      .ncard .n-meta{ font-family:"IBM Plex Mono",monospace; font-size:.7rem; color:var(--muted); display:flex; justify-content:space-between; }
+
+      /* ---------- log + stats ---------- */
+      .lower{ display:grid; grid-template-columns:1fr; gap:16px; margin-top:16px; }
+      @media (min-width:960px){ .lower{ grid-template-columns:minmax(0,1fr) 330px; align-items:start; } }
+      .log{ list-style:none; margin:0; padding:8px 18px 16px; max-height:340px; overflow:auto; }
+      .log li{
+        display:flex; gap:10px; padding:7px 0; border-bottom:1px dashed var(--line);
+        font-size:.84rem; line-height:1.45; align-items:baseline;
+      }
+      .log li:last-child{ border-bottom:none; }
+      .log .lt{ font-family:"IBM Plex Mono",monospace; font-size:.7rem; color:var(--muted); flex:none; width:44px; }
+      .log .tag{
+        font-family:"IBM Plex Mono",monospace; font-size:.62rem; font-weight:700; letter-spacing:.05em;
+        padding:2px 6px; border-radius:5px; flex:none;
+      }
+      .tag.send{ background:var(--blue-soft); color:var(--blue); }
+      .tag.hop{ background:var(--green-soft); color:var(--green); }
+      .tag.store{ background:var(--amber-soft); color:var(--amber); }
+      .tag.sos{ background:var(--red-soft); color:var(--red); }
+      .tag.dup{ background:var(--red-soft); color:var(--red); }
+      .tag.sync{ background:var(--green-soft); color:var(--green); }
+      .tag.sys{ background:var(--panel-2); color:var(--muted); border:1px solid var(--line); }
+      .log .empty{ color:var(--muted); font-size:.86rem; padding:10px 0; }
+      .stats{ padding:6px 18px 16px; display:grid; grid-template-columns:1fr 1fr; gap:12px 14px; }
+      .stat .v{ font-size:1.5rem; font-weight:800; letter-spacing:-.02em; line-height:1.1; }
+      .stat .k{ font-family:"IBM Plex Mono",monospace; font-size:.66rem; letter-spacing:.06em; color:var(--muted); margin-top:2px; }
+      .stat .v.green{ color:var(--green); } .stat .v.red{ color:var(--red); }
+
+      /* ---------- offline map cache ---------- */
+      .cache-grid{ display:grid; grid-template-columns:1fr; gap:0; padding:6px 18px 14px; }
+      @media (min-width:700px){ .cache-grid{ grid-template-columns:1fr 1fr; column-gap:30px; } }
+      .cache-item{ display:flex; gap:11px; padding:10px 0; border-bottom:1px dashed var(--line); align-items:baseline; }
+      .cache-item .pin{
+        font-family:"IBM Plex Mono",monospace; font-size:.64rem; font-weight:700; flex:none;
+        width:24px; height:24px; border-radius:8px; display:inline-flex; align-items:center; justify-content:center;
+        align-self:center;
+      }
+      .pin.shelter{ background:var(--green-soft); color:var(--green); }
+      .pin.water{ background:var(--blue-soft); color:var(--blue); }
+      .pin.medical{ background:var(--red-soft); color:var(--red); }
+      .pin.blocked{ background:var(--amber-soft); color:var(--amber); }
+      .pin.hq{ background:var(--green-soft); color:var(--green); }
+      .cache-item .c-name{ font-weight:600; font-size:.9rem; }
+      .cache-item .c-meta{ color:var(--muted); font-size:.8rem; margin-left:auto; text-align:right; font-family:"IBM Plex Mono",monospace; flex:none; padding-left:8px; }
+      .cache-foot{ padding:0 18px 16px; color:var(--muted); font-size:.82rem; line-height:1.5; }
+
+      /* ---------- sections ---------- */
+      section.block{ margin-top:44px; }
+      section.block h2{ font-size:clamp(1.3rem,3vw,1.8rem); margin:0 0 6px; font-weight:800; letter-spacing:-.02em; }
+      section.block .lede{ color:var(--muted); max-width:66ch; line-height:1.55; margin:0 0 20px; }
+      .feat{ display:grid; grid-template-columns:1fr; gap:0; border-top:1px solid var(--line); }
+      @media (min-width:760px){ .feat{ grid-template-columns:1fr 1fr; column-gap:34px; } }
+      .feat .f{ display:flex; gap:14px; padding:15px 2px; border-bottom:1px solid var(--line); }
+      .feat .num{ font-family:"IBM Plex Mono",monospace; font-size:.75rem; font-weight:600; color:var(--green); padding-top:3px; flex:none; }
+      .feat h3{ margin:0 0 3px; font-size:.98rem; }
+      .feat p{ margin:0; color:var(--muted); font-size:.88rem; line-height:1.5; }
+      .steps{ display:grid; grid-template-columns:1fr; gap:10px; }
+      @media (min-width:640px){ .steps{ grid-template-columns:repeat(2,1fr); } }
+      @media (min-width:1000px){ .steps{ grid-template-columns:repeat(3,1fr); } }
+      .step{ background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:15px 16px; }
+      .step .sn{ font-family:"IBM Plex Mono",monospace; font-size:.7rem; font-weight:700; color:var(--green); letter-spacing:.06em; }
+      .step h3{ margin:5px 0 4px; font-size:.95rem; }
+      .step p{ margin:0; color:var(--muted); font-size:.86rem; line-height:1.5; }
+      .diff{ display:grid; grid-template-columns:1fr; gap:10px; }
+      @media (min-width:760px){ .diff{ grid-template-columns:repeat(3,1fr); } }
+      .diff .d{ border-top:3px solid var(--green); background:var(--panel); border-radius:0 0 14px 14px; padding:15px 16px; border-left:1px solid var(--line); border-right:1px solid var(--line); border-bottom:1px solid var(--line); }
+      .diff h3{ margin:0 0 5px; font-size:.98rem; }
+      .diff p{ margin:0; color:var(--muted); font-size:.88rem; line-height:1.55; }
+      footer{ margin:52px 0 30px; border-top:1px solid var(--line); padding-top:18px; color:var(--muted); font-size:.85rem; line-height:1.6; }
+      footer a{ color:var(--green); }
+      @media (prefers-reduced-motion: reduce){
+        .link-line{ animation:none; }
+        html{ scroll-behavior:auto; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="intro">
+        <h1>When the internet dies, <span class="accent">communication lives.</span></h1>
+        <p>MeshLink turns nearby smartphones into a relay network. A message hops phone-to-phone over Bluetooth and local Wi-Fi — no towers, no data, no signal bars required — until it reaches a connected gateway. This is the live dashboard: compose a message on Phone A and watch it travel the chain.</p>
+        <div class="status-strip" aria-label="Simulated network status">
+          <span class="chip down"><span class="dot down"></span>CELLULAR · DOWN</span>
+          <span class="chip down"><span class="dot down"></span>INTERNET · DOWN</span>
+          <span class="chip"><span class="dot blue"></span>BLUETOOTH · ON</span>
+          <span class="chip"><span class="dot on"></span>LOCAL WI-FI · ON</span>
+          <span class="chip"><span class="dot on"></span>MESH · 5 NODES LINKED</span>
+        </div>
+      </header>
+
+      <div class="dash">
+        <!-- ============ STAGE ============ -->
+        <div class="card">
+          <div class="card-head">
+            <h2>Live mesh dashboard</h2>
+            <span class="tag" id="clockTag">T+ 00:00 · SIMULATION</span>
+          </div>
+          <div class="stage">
+            <svg id="stageSvg" viewBox="0 0 1100 308" role="img" aria-label="Mesh chain: Phone A to Phone B over Bluetooth, Phone B to Phone C over local Wi-Fi, Phone C to Phone D over Bluetooth, Phone D to the connected gateway">
+              <rect class="stage-bg" x="0" y="0" width="1100" height="308" rx="12"></rect>
+              <!-- faint grid -->
+              <g>
+                <line class="grid-line" x1="0" y1="77" x2="1100" y2="77"></line>
+                <line class="grid-line" x1="0" y1="154" x2="1100" y2="154"></line>
+                <line class="grid-line" x1="0" y1="231" x2="1100" y2="231"></line>
+                <line class="grid-line" x1="220" y1="0" x2="220" y2="308"></line>
+                <line class="grid-line" x1="440" y1="0" x2="440" y2="308"></line>
+                <line class="grid-line" x1="660" y1="0" x2="660" y2="308"></line>
+                <line class="grid-line" x1="880" y1="0" x2="880" y2="308"></line>
+              </g>
+
+              <!-- links -->
+              <g class="link-group" id="linkAB">
+                <line class="link-line link-bt" x1="167" y1="128" x2="283" y2="128"></line>
+                <g class="hop-pill" transform="translate(225,84)">
+                  <rect x="-52" y="-19" width="104" height="38" rx="12"></rect>
+                  <text text-anchor="middle" y="-1">Bluetooth</text>
+                  <text class="range" text-anchor="middle" y="13">range ~10 m</text>
+                </g>
+              </g>
+              <g class="link-group" id="linkBC">
+                <line class="link-line link-wifi" x1="407" y1="128" x2="523" y2="128"></line>
+                <g class="hop-pill" transform="translate(465,84)">
+                  <rect x="-55" y="-19" width="110" height="38" rx="12"></rect>
+                  <text text-anchor="middle" y="-1">Local Wi-Fi</text>
+                  <text class="range" text-anchor="middle" y="13">range ~60 m</text>
+                </g>
+              </g>
+              <g class="link-group" id="linkCD">
+                <line class="link-line link-bt" x1="647" y1="128" x2="763" y2="128"></line>
+                <g class="hop-pill" transform="translate(705,84)">
+                  <rect x="-52" y="-19" width="104" height="38" rx="12"></rect>
+                  <text text-anchor="middle" y="-1">Bluetooth</text>
+                  <text class="range" text-anchor="middle" y="13">range ~10 m</text>
+                </g>
+                <text class="link-x" x="705" y="155" text-anchor="middle">✕ LINK DOWN</text>
+              </g>
+              <g class="link-group" id="linkDG">
+                <line class="link-line link-gw" x1="887" y1="128" x2="938" y2="128"></line>
+                <g class="hop-pill" transform="translate(912,84)">
+                  <rect x="-30" y="-19" width="60" height="38" rx="12"></rect>
+                  <text text-anchor="middle" y="-1">Wi-Fi</text>
+                  <text class="range" text-anchor="middle" y="13">uplink</text>
+                </g>
+              </g>
+
+              <!-- packets layer -->
+              <g id="packets"></g>
+
+              <!-- PHONE A -->
+              <g class="node" id="nodeA" transform="translate(105,128)">
+                <rect class="phone-body" x="-62" y="-84" width="124" height="168" rx="16"></rect>
+                <rect class="phone-screen" x="-53" y="-64" width="106" height="112" rx="7"></rect>
+                <circle cx="0" cy="-74" r="3" fill="#8fa896"></circle>
+                <circle class="st-dot" id="dot-A" cx="-40" cy="-50" r="5" fill="#0fa968"></circle>
+                <text class="scr-name" x="-30" y="-45">Asha</text>
+                <text class="scr-state" id="scr-A" x="-40" y="-22">Ready</text>
+                <text class="scr-sub" id="scrq-A" x="-40" y="-4">queue 0 · sent 0</text>
+                <text class="scr-sub" x="-40" y="16">Ward 5, Darchula</text>
+                <text class="scr-sub" x="-40" y="34">bat <tspan id="scrb-A">92%</tspan></text>
+                <g class="qbadge" id="qb-A" transform="translate(62,-84)" style="display:none"><circle r="13"></circle><text text-anchor="middle" y="4" id="qbt-A">0</text></g>
+                <text class="node-name" y="112" text-anchor="middle">Phone A</text>
+                <text class="node-role" y="130" text-anchor="middle">SOURCE · ASHA</text>
+              </g>
+
+              <!-- PHONE B -->
+              <g class="node" id="nodeB" transform="translate(345,128)">
+                <rect class="phone-body" x="-62" y="-84" width="124" height="168" rx="16"></rect>
+                <rect class="phone-screen" x="-53" y="-64" width="106" height="112" rx="7"></rect>
+                <circle cx="0" cy="-74" r="3" fill="#8fa896"></circle>
+                <circle class="st-dot" id="dot-B" cx="-40" cy="-50" r="5" fill="#0fa968"></circle>
+                <text class="scr-name" x="-30" y="-45">Bikash</text>
+                <text class="scr-state" id="scr-B" x="-40" y="-22">Listening</text>
+                <text class="scr-sub" id="scrq-B" x="-40" y="-4">queue 0 · fwd 0</text>
+                <text class="scr-sub" x="-40" y="16">Bridge crossing</text>
+                <text class="scr-sub" x="-40" y="34">bat <tspan id="scrb-B">87%</tspan></text>
+                <g class="qbadge" id="qb-B" transform="translate(62,-84)" style="display:none"><circle r="13"></circle><text text-anchor="middle" y="4" id="qbt-B">0</text></g>
+                <text class="node-name" y="112" text-anchor="middle">Phone B</text>
+                <text class="node-role" y="130" text-anchor="middle">RELAY 1 · BIKASH</text>
+              </g>
+
+              <!-- PHONE C -->
+              <g class="node" id="nodeC" transform="translate(585,128)">
+                <rect class="phone-body" x="-62" y="-84" width="124" height="168" rx="16"></rect>
+                <rect class="phone-screen" x="-53" y="-64" width="106" height="112" rx="7"></rect>
+                <circle cx="0" cy="-74" r="3" fill="#8fa896"></circle>
+                <circle class="st-dot" id="dot-C" cx="-40" cy="-50" r="5" fill="#0fa968"></circle>
+                <text class="scr-name" x="-30" y="-45">Mina</text>
+                <text class="scr-state" id="scr-C" x="-40" y="-22">Listening</text>
+                <text class="scr-sub" id="scrq-C" x="-40" y="-4">queue 0 · fwd 0</text>
+                <text class="scr-sub" x="-40" y="16">Relief volunteer</text>
+                <text class="scr-sub" x="-40" y="34">bat <tspan id="scrb-C">74%</tspan></text>
+                <g class="qbadge" id="qb-C" transform="translate(62,-84)" style="display:none"><circle r="13"></circle><text text-anchor="middle" y="4" id="qbt-C">0</text></g>
+                <text class="node-name" y="112" text-anchor="middle">Phone C</text>
+                <text class="node-role" y="130" text-anchor="middle">RELAY 2 · MINA</text>
+              </g>
+
+              <!-- PHONE D -->
+              <g class="node" id="nodeD" transform="translate(825,128)">
+                <rect class="phone-body" x="-62" y="-84" width="124" height="168" rx="16"></rect>
+                <rect class="phone-screen" x="-53" y="-64" width="106" height="112" rx="7"></rect>
+                <circle cx="0" cy="-74" r="3" fill="#8fa896"></circle>
+                <circle class="st-dot" id="dot-D" cx="-40" cy="-50" r="5" fill="#0fa968"></circle>
+                <text class="scr-name" x="-30" y="-45">Health post</text>
+                <text class="scr-state" id="scr-D" x="-40" y="-22">Listening</text>
+                <text class="scr-sub" id="scrq-D" x="-40" y="-4">queue 0 · fwd 0</text>
+                <text class="scr-sub" x="-40" y="16">Health post desk</text>
+                <text class="scr-sub" x="-40" y="34">bat <tspan id="scrb-D">81%</tspan></text>
+                <g class="qbadge" id="qb-D" transform="translate(62,-84)" style="display:none"><circle r="13"></circle><text text-anchor="middle" y="4" id="qbt-D">0</text></g>
+                <text class="node-name" y="112" text-anchor="middle">Phone D</text>
+                <text class="node-role" y="130" text-anchor="middle">RELAY 3 · HEALTH POST</text>
+              </g>
+
+              <!-- GATEWAY -->
+              <g class="node" id="nodeGW" transform="translate(990,128)">
+                <path class="gw-arc" d="M -26 -108 A 34 34 0 0 1 26 -108"></path>
+                <path class="gw-arc" d="M -17 -96 A 22 22 0 0 1 17 -96"></path>
+                <circle cx="0" cy="-84" r="4.5" fill="#6d4fc2"></circle>
+                <rect class="gw-body" x="-56" y="-70" width="112" height="140" rx="13"></rect>
+                <rect class="gw-screen" x="-48" y="-52" width="96" height="96" rx="6"></rect>
+                <circle class="st-dot" id="dot-GW" cx="-36" cy="-38" r="5" fill="#0fa968"></circle>
+                <text class="scr-name" x="-26" y="-33">Gateway</text>
+                <text class="scr-state" id="scr-GW" x="-36" y="-12">Uplink live</text>
+                <text class="scr-sub" id="scrq-GW" x="-36" y="6">sync queue 0</text>
+                <text class="scr-sub" x="-36" y="24">synced 0</text>
+                <g class="qbadge" id="qb-GW" transform="translate(56,-70)" style="display:none"><circle r="13"></circle><text text-anchor="middle" y="4" id="qbt-GW">0</text></g>
+                <text class="node-name" y="112" text-anchor="middle">Gateway</text>
+                <text class="node-role" y="130" text-anchor="middle">DISTRICT HQ · UPLINK</text>
+              </g>
+            </svg>
+          </div>
+          <div class="trace" id="trace" aria-label="Path of the most recent message">
+            <span class="lbl">PATH</span>
+            <span class="tchip" data-t="A">A</span><span class="tarrow">→</span>
+            <span class="tchip" data-t="B">B</span><span class="tarrow">→</span>
+            <span class="tchip" data-t="C">C</span><span class="tarrow">→</span>
+            <span class="tchip" data-t="D">D</span><span class="tarrow">→</span>
+            <span class="tchip" data-t="GW">GATEWAY</span>
+            <span class="lbl" id="traceMsg" style="margin-left:auto">no message in flight</span>
+          </div>
+        </div>
+
+        <!-- ============ COMPOSE + SCENARIO ============ -->
+        <div class="card">
+          <div class="compose">
+            <h2 id="composeTitle">Compose on Phone A</h2>
+            <div>
+              <label class="flabel" for="msgInput" id="msgLabel">MESSAGE</label>
+              <textarea id="msgInput">Need drinking water at the Ward 5 shelter — 40 people here.</textarea>
+              <div class="presets" id="presets" style="margin-top:8px"></div>
+            </div>
+            <div>
+              <span class="flabel" id="priLabel">PRIORITY</span>
+              <div class="seg" role="group" aria-label="Message priority">
+                <button type="button" class="p-rtn" data-pri="routine" aria-pressed="true">Routine</button>
+                <button type="button" class="p-urg" data-pri="urgent" aria-pressed="false">Urgent</button>
+                <button type="button" class="p-sos" data-pri="sos" aria-pressed="false">SOS</button>
+              </div>
+            </div>
+            <button type="button" class="send-btn" id="sendBtn">Send into the mesh →</button>
+            <div>
+              <span class="flabel">LANGUAGE · भाषा</span>
+              <div class="lang-row">
+                <button type="button" id="langEn" aria-pressed="true">English</button>
+                <button type="button" id="langNe" aria-pressed="false">नेपाली</button>
+              </div>
+            </div>
+          </div>
+          <div class="scenario">
+            <h3>FIELD CONDITIONS — TRY BREAKING IT</h3>
+            <div class="tgl-row">
+              <div class="t-txt">Phone C goes offline<small>Mina's battery dies mid-route. Watch B hold the message — store-and-forward.</small></div>
+              <button type="button" class="switch danger" id="tglC" aria-pressed="false" aria-label="Toggle Phone C offline"></button>
+            </div>
+            <div class="tgl-row">
+              <div class="t-txt">Gateway uplink down<small>Internet still out at District HQ. Messages queue at the gateway and sync later.</small></div>
+              <button type="button" class="switch danger" id="tglUplink" aria-pressed="false" aria-label="Toggle gateway uplink"></button>
+            </div>
+            <div class="tgl-row">
+              <div class="t-txt">Eco relay mode<small>Radios wake in batches: slower hops, far less battery drain per relay.</small></div>
+              <button type="button" class="switch" id="tglEco" aria-pressed="false" aria-label="Toggle eco relay mode"></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ NODE CARDS ============ -->
+      <div class="nodes" id="nodeCards"></div>
+
+      <!-- ============ LOG + STATS ============ -->
+      <div class="lower">
+        <div class="card">
+          <div class="card-head"><h2>Mesh event log</h2><span class="tag">EVERY HOP, ON THE RECORD</span></div>
+          <ol class="log" id="logList">
+            <li class="empty">No traffic yet. Send a message from Phone A and every hop, hold and handoff will appear here.</li>
+          </ol>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Delivery reliability</h2><span class="tag">THIS SESSION</span></div>
+          <div class="stats">
+            <div class="stat"><div class="v" id="stSent">0</div><div class="k">MESSAGES SENT</div></div>
+            <div class="stat"><div class="v green" id="stDelivered">0</div><div class="k">REACHED GATEWAY</div></div>
+            <div class="stat"><div class="v" id="stRate">—</div><div class="k">DELIVERY RATE</div></div>
+            <div class="stat"><div class="v" id="stAvg">—</div><div class="k">AVG END-TO-END</div></div>
+            <div class="stat"><div class="v red" id="stDup">0</div><div class="k">DUPLICATES DROPPED</div></div>
+            <div class="stat"><div class="v" id="stSynced">0</div><div class="k">SYNCED TO CLOUD</div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ OFFLINE MAP CACHE ============ -->
+      <div class="lower">
+        <div class="card" style="grid-column:1 / -1">
+          <div class="card-head"><h2>Offline map — cached on every phone</h2><span class="tag">TILE PACK · DARCHULA–KANCHANPUR CORRIDOR · STORED BEFORE THE DISASTER</span></div>
+          <div class="cache-grid">
+            <div class="cache-item"><span class="pin shelter">SH</span><span class="c-name">Ward 5 community shelter</span><span class="c-meta">cap. 300 · Phone A</span></div>
+            <div class="cache-item"><span class="pin water">WA</span><span class="c-name">Drinking-water point, school yard</span><span class="c-meta">potable · updated daily</span></div>
+            <div class="cache-item"><span class="pin blocked">RD</span><span class="c-name">Bridge crossing — reported unsafe</span><span class="c-meta">Phone B · avoid</span></div>
+            <div class="cache-item"><span class="pin shelter">SH</span><span class="c-name">Relief distribution point</span><span class="c-meta">Phone C · Mina's post</span></div>
+            <div class="cache-item"><span class="pin medical">MD</span><span class="c-name">Health post &amp; first aid</span><span class="c-meta">Phone D · 24 h</span></div>
+            <div class="cache-item"><span class="pin hq">HQ</span><span class="c-name">District HQ gateway</span><span class="c-meta">sync point · uplink</span></div>
+          </div>
+          <p class="cache-foot">The whole corridor — wards, shelters, water points, health posts and known hazard spots — is downloaded to each phone while networks still work. When the towers go down, the map, the places and the mesh routes between them are already on the device. New hazards (like the bridge report above) are added by mesh message and gossiped phone-to-phone, no internet needed.</p>
+        </div>
+      </div>
+
+      <!-- ============ FEATURES ============ -->
+      <section class="block">
+        <h2>Built for the worst day, not the best signal</h2>
+        <p class="lede">Eight mechanisms carry a MeshLink message from a phone in a flooded ward to responders — each one exists because disasters break a specific assumption that normal messaging apps rely on.</p>
+        <div class="feat">
+          <div class="f"><span class="num">01</span><div><h3>Offline messaging</h3><p>No SIM, no data plan, no tower. Radios already in every phone — Bluetooth and local Wi-Fi — become the network.</p></div></div>
+          <div class="f"><span class="num">02</span><div><h3>Multi-hop forwarding</h3><p>Every phone is also a relay. A message crosses a valley one pocket at a time, far beyond any single radio's range.</p></div></div>
+          <div class="f"><span class="num">03</span><div><h3>Store-and-forward</h3><p>If the next phone is out of range or dead, the current one holds the message safely and retries — nothing is lost mid-route.</p></div></div>
+          <div class="f"><span class="num">04</span><div><h3>Offline maps</h3><p>Wards, shelters, water points and blocked roads are cached on-device before disaster strikes, so the map works with zero connectivity.</p></div></div>
+          <div class="f"><span class="num">05</span><div><h3>Emergency prioritisation</h3><p>SOS traffic jumps every queue on every phone it touches. A trapped-person alert never waits behind routine check-ins.</p></div></div>
+          <div class="f"><span class="num">06</span><div><h3>Duplicate removal</h3><p>Mesh gossip means copies arrive by several paths. Each message carries a unique ID; every phone drops copies it has already seen.</p></div></div>
+          <div class="f"><span class="num">07</span><div><h3>Delayed synchronisation</h3><p>When any gateway regains internet — minutes or days later — everything queued syncs to responders in priority order.</p></div></div>
+          <div class="f"><span class="num">08</span><div><h3>Battery-conscious relaying</h3><p>Eco mode batches radio wake-ups and prefers Wi-Fi for bulk hops, stretching a dying battery across days, not hours.</p></div></div>
+        </div>
+      </section>
+
+      <!-- ============ DIFFERENTIATION ============ -->
+      <section class="block">
+        <h2>Why MeshLink is not just another offline chat app</h2>
+        <p class="lede">Offline messengers already exist. MeshLink is aimed at the three things they don't do — and the three things judges, responders and families actually measure.</p>
+        <div class="diff">
+          <div class="d"><h3>Disaster coordination, not chat</h3><p>Messages are structured field reports — water, medical, shelter, road status — routed to the gateway where responders coordinate, not just person-to-person small talk.</p></div>
+          <div class="d"><h3>Local language first</h3><p>The full flow works in Nepali as well as English, with one-tap preset reports for people who cannot type under stress — or at all.</p></div>
+          <div class="d"><h3>Measurable reliability</h3><p>Every hop is logged with its message ID. Delivery rate, duplicates dropped and end-to-end time are numbers you can put in front of a judge — as the dashboard above shows live.</p></div>
+        </div>
+      </section>
+
+      <!-- ============ STAGE DEMO ============ -->
+      <section class="block">
+        <h2>The stage demonstration</h2>
+        <p class="lede">Four smartphones, one stage, zero infrastructure. The dashboard on this page mirrors exactly what the audience watches happen in the phones' hands.</p>
+        <div class="steps">
+          <div class="step"><span class="sn">STEP 1</span><h3>Kill the networks</h3><p>On stage, in front of the judges: cellular data off, Wi-Fi internet off, SIMs out if they ask. The phones are provably disconnected.</p></div>
+          <div class="step"><span class="sn">STEP 2</span><h3>Radios on</h3><p>Bluetooth and local Wi-Fi stay enabled. The four phones discover each other and form the mesh — visible on the dashboard as the chain links up.</p></div>
+          <div class="step"><span class="sn">STEP 3</span><h3>Send from Phone A</h3><p>Asha types an SOS on the first phone. It has no route to the internet — only a Bluetooth neighbour, Phone B.</p></div>
+          <div class="step"><span class="sn">STEP 4</span><h3>Watch it travel</h3><p>The packet hops B over Bluetooth, crosses to C on local Wi-Fi, then Bluetooth again to D — each phone storing, verifying and forwarding it in turn.</p></div>
+          <div class="step"><span class="sn">STEP 5</span><h3>Arrival at Phone D</h3><p>The fourth phone receives the message intact. Judges can walk the line of phones and read the hop log on each screen.</p></div>
+          <div class="step"><span class="sn">STEP 6</span><h3>Path on the dashboard</h3><p>The full route — A → B → C → D → gateway — lights up with per-hop transport, timing and delivery proof. When the gateway finds internet, everything syncs.</p></div>
+        </div>
+      </section>
+
+      <footer>
+        MeshLink is a working concept demonstration: the mesh above is simulated in your browser so the full chain — including node failure, duplicate drops and delayed sync — can be rehearsed anywhere, no hardware needed. Concept by Prakash Saud, B.Arch. student at Far-Western University, Mahendranagar, Nepal — where the 2015 earthquake and annual monsoon floods make this more than a classroom exercise.
+      </footer>
+    </div>
+
+    <script>
+    (function(){
+      "use strict";
+      var $ = function(id){ return document.getElementById(id); };
+      var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      var T0 = Date.now();
+      function clock(){
+        var s = Math.floor((Date.now()-T0)/1000);
+        var m = Math.floor(s/60); s = s%60;
+        return "T+ " + (m<10?"0":"")+m + ":" + (s<10?"0":"")+s;
+      }
+      setInterval(function(){ $("clockTag").textContent = clock() + " · SIMULATION"; }, 1000);
+
+      /* ---------------- state ---------------- */
+      var X = { A:105, B:345, C:585, D:825, GW:990 };
+      var NODES = {
+        A:  { name:"Phone A", person:"Asha",      battery:92, queue:0, relayed:0, seen:{}, state:"Ready" },
+        B:  { name:"Phone B", person:"Bikash",    battery:87, queue:0, relayed:0, seen:{}, state:"Listening" },
+        C:  { name:"Phone C", person:"Mina",      battery:74, queue:0, relayed:0, seen:{}, state:"Listening" },
+        D:  { name:"Phone D", person:"Health post", battery:81, queue:0, relayed:0, seen:{}, state:"Listening" },
+        GW: { name:"Gateway", person:"District HQ", battery:null, queue:0, relayed:0, seen:{}, state:"Uplink live" }
+      };
+      var ORDER = ["A","B","C","D","GW"];
+      var HOPS = [
+        { from:"A", to:"B", transport:"Bluetooth",  base:1500 },
+        { from:"B", to:"C", transport:"Local Wi-Fi", base:950 },
+        { from:"C", to:"D", transport:"Bluetooth",  base:1500 },
+        { from:"D", to:"GW", transport:"Wi-Fi",      base:800 }
+      ];
+      var flags = { cDown:false, uplinkDown:false, eco:false };
+      var stats = { sent:0, delivered:0, dup:0, synced:0, latencySum:0, latencyN:0 };
+      var msgSeq = 0;
+      var priority = "routine";
+      var lang = "en";
+      var gwPending = []; // packets parked at gateway awaiting uplink
+
+      /* ---------------- node cards ---------------- */
+      var cardsEl = $("nodeCards");
+      ORDER.forEach(function(k){
+        var n = NODES[k];
+        var d = document.createElement("div");
+        d.className = "ncard";
+        d.innerHTML = '<div class="n-top"><span class="n-name">' + n.name + '</span>' +
+          '<span class="n-state ok" id="card-st-' + k + '">' + n.state + '</span></div>' +
+          (k === "GW"
+            ? '<div class="bat"><i id="card-bat-GW" style="width:100%"></i></div><div class="n-meta"><span>MAINS POWER</span><span id="card-q-GW">sync queue 0</span></div>'
+            : '<div class="bat"><i id="card-bat-' + k + '" style="width:' + n.battery + '%"></i></div><div class="n-meta"><span id="card-batv-' + k + '">BAT ' + n.battery + '%</span><span id="card-q-' + k + '">queue 0 · relayed 0</span></div>');
+        cardsEl.appendChild(d);
+      });
+
+      function setNodeState(k, text, cls, dotColor){
+        NODES[k].state = text;
+        var scr = $("scr-" + k); if (scr) scr.textContent = text;
+        var card = $("card-st-" + k);
+        if (card){ card.textContent = text; card.className = "n-state " + (cls || "ok"); }
+        var dot = $("dot-" + k); if (dot && dotColor) dot.setAttribute("fill", dotColor);
+      }
+      function refreshNode(k){
+        var n = NODES[k];
+        var q = $("scrq-" + k);
+        if (q){
+          q.textContent = (k === "GW")
+            ? "sync queue " + n.queue
+            : "queue " + n.queue + " · " + (k === "A" ? "sent " : "fwd ") + n.relayed;
+        }
+        var badge = $("qb-" + k);
+        if (badge){
+          if (n.queue > 0){ badge.style.display = ""; $("qbt-" + k).textContent = n.queue; }
+          else badge.style.display = "none";
+        }
+        var cq = $("card-q-" + k);
+        if (cq) cq.textContent = (k === "GW") ? "sync queue " + n.queue : "queue " + n.queue + " · relayed " + n.relayed;
+        if (n.battery !== null){
+          var b = $("scrb-" + k); if (b) b.textContent = n.battery + "%";
+          var bar = $("card-bat-" + k); if (bar){ bar.style.width = n.battery + "%"; bar.className = n.battery <= 25 ? "low" : ""; }
+          var bv = $("card-batv-" + k); if (bv) bv.textContent = "BAT " + n.battery + "%";
+        }
+        if (k === "GW"){
+          var sq = document.querySelector("#nodeGW .scr-sub:nth-of-type(3)");
+        }
+      }
+      function drain(k, amount){
+        var n = NODES[k];
+        if (n.battery === null) return;
+        n.battery = Math.max(4, n.battery - amount);
+        refreshNode(k);
+      }
+
+      /* ---------------- log ---------------- */
+      var logEl = $("logList");
+      var logStarted = false;
+      function log(tag, tagText, html){
+        if (!logStarted){ logEl.innerHTML = ""; logStarted = true; }
+        var li = document.createElement("li");
+        li.innerHTML = '<span class="lt">' + clock().slice(3) + '</span><span class="tag ' + tag + '">' + tagText + '</span><span>' + html + '</span>';
+        logEl.insertBefore(li, logEl.firstChild);
+        while (logEl.children.length > 60) logEl.removeChild(logEl.lastChild);
+      }
+
+      /* ---------------- stats ---------------- */
+      function refreshStats(){
+        $("stSent").textContent = stats.sent;
+        $("stDelivered").textContent = stats.delivered;
+        $("stDup").textContent = stats.dup;
+        $("stSynced").textContent = stats.synced;
+        $("stRate").textContent = stats.sent ? Math.round(100 * stats.delivered / stats.sent) + "%" : "—";
+        $("stAvg").textContent = stats.latencyN ? (stats.latencySum / stats.latencyN).toFixed(1) + "s" : "—";
+      }
+
+      /* ---------------- trace ---------------- */
+      function traceReset(msgLabel){
+        document.querySelectorAll(".tchip").forEach(function(c){ c.classList.remove("lit","held"); });
+        $("traceMsg").textContent = msgLabel;
+      }
+      function traceLight(k, held){
+        var c = document.querySelector('.tchip[data-t="' + k + '"]');
+        if (!c) return;
+        c.classList.add("lit");
+        c.classList.toggle("held", !!held);
+      }
+
+      /* ---------------- packets ---------------- */
+      var svgNS = "http://www.w3.org/2000/svg";
+      var packetsEl = $("packets");
+      function makePacket(msg, isDup){
+        var g = document.createElementNS(svgNS, "g");
+        g.setAttribute("class", "packet" + (isDup ? " dup" : ""));
+        var color = msg.priority === "sos" ? "#cf352a" : (msg.priority === "urgent" ? "#d9930d" : "#0d7a4c");
+        var r = document.createElementNS(svgNS, "rect");
+        r.setAttribute("x", -17); r.setAttribute("y", -13);
+        r.setAttribute("width", 34); r.setAttribute("height", 26); r.setAttribute("rx", 7);
+        r.setAttribute("fill", color);
+        var t = document.createElementNS(svgNS, "text");
+        t.setAttribute("text-anchor", "middle"); t.setAttribute("y", 4);
+        t.textContent = msg.short;
+        g.appendChild(r); g.appendChild(t);
+        g.setAttribute("transform", "translate(" + X.A + ",128)");
+        packetsEl.appendChild(g);
+        return g;
+      }
+      function movePacket(g, x1, x2, dur){
+        return new Promise(function(resolve){
+          if (reduced || dur <= 30){ g.setAttribute("transform", "translate(" + x2 + ",128)"); resolve(); return; }
+          var start = null;
+          function frame(ts){
+            if (!start) start = ts;
+            var p = Math.min(1, (ts - start) / dur);
+            var e = p < .5 ? 2*p*p : 1 - Math.pow(-2*p + 2, 2) / 2;
+            var x = x1 + (x2 - x1) * e;
+            var y = 128 - Math.sin(p * Math.PI) * 10;
+            g.setAttribute("transform", "translate(" + x + "," + y + ")");
+            if (p < 1) requestAnimationFrame(frame); else resolve();
+          }
+          requestAnimationFrame(frame);
+        });
+      }
+      function wait(ms){ return new Promise(function(r){ setTimeout(r, reduced ? Math.min(ms, 60) : ms); }); }
+      function waitFor(cond){
+        return new Promise(function(resolve){
+          (function poll(){ if (cond()) resolve(); else setTimeout(poll, 350); })();
+        });
+      }
+
+      /* ---------------- journey ---------------- */
+      function speedFactor(msg){
+        var f = msg.priority === "sos" ? 0.5 : (msg.priority === "urgent" ? 0.75 : 1);
+        if (flags.eco) f *= 1.7;
+        return f;
+      }
+      async function runJourney(msg){
+        var packet = makePacket(msg, false);
+        var f = speedFactor(msg);
+        traceReset("#" + msg.id + " · " + msg.priority.toUpperCase() + " · in flight");
+        traceLight("A");
+        setNodeState("A", "Sending…", "busy", "#1d63d8");
+        drain("A", 2);
+        log(msg.priority === "sos" ? "sos" : "send", msg.priority === "sos" ? "SOS" : "SEND",
+          "<b>#" + msg.id + "</b> left Phone A — “" + escapeHtml(msg.text) + "”");
+
+        for (var i = 0; i < HOPS.length; i++){
+          var hop = HOPS[i];
+          var from = NODES[hop.from], to = NODES[hop.to];
+
+          /* store-and-forward hold: next node down */
+          if (hop.to === "C" && flags.cDown){
+            from.queue++; refreshNode(hop.from); traceLight(hop.from, true);
+            setNodeState(hop.from, "Holding for C", "wait", "#d9930d");
+            log("store", "STORE", "<b>#" + msg.id + "</b> held on " + from.name + " — Phone C unreachable. Store-and-forward: nothing is dropped, it waits.");
+            await waitFor(function(){ return !flags.cDown; });
+            from.queue--; refreshNode(hop.from); traceLight(hop.from, false);
+            log("hop", "RETRY", "Phone C is back in range — " + from.name + " releases <b>#" + msg.id + "</b>.");
+          }
+
+          setNodeState(hop.from, (hop.from === "A" ? "Sending → " : "Fwd → ") + hop.to, "busy", "#1d63d8");
+          await movePacket(packet, X[hop.from], X[hop.to], hop.base * f);
+          drain(hop.from, flags.eco ? 0 : 1);
+          if (hop.from !== "A"){ from.relayed++; }
+          refreshNode(hop.from);
+          setNodeState(hop.from, hop.from === "A" ? "Ready" : "Listening", "ok", "#0fa968");
+
+          /* arrival: dedup check */
+          if (to.seen[msg.id]){
+            stats.dup++; refreshStats();
+            log("dup", "DEDUP", "<b>#" + msg.id + "</b> already seen by " + to.name + " — copy dropped, not re-delivered.");
+            packet.remove();
+            return;
+          }
+          to.seen[msg.id] = true;
+          traceLight(hop.to);
+
+          if (hop.to === "GW"){
+            await arriveGateway(msg, packet);
+          } else {
+            /* store at intermediate node, then forward on next loop iteration */
+            to.queue++; refreshNode(hop.to);
+            setNodeState(hop.to, "Stored ✓", "wait", "#d9930d");
+            log("store", "STORE", "<b>#" + msg.id + "</b> received &amp; stored on " + to.name + " via " + hop.transport + " · ID verified, no duplicate.");
+            await wait((flags.eco ? 1500 : 750) * (msg.priority === "sos" ? 0.5 : 1));
+            to.queue--; refreshNode(hop.to);
+            setNodeState(hop.to, "Listening", "ok", "#0fa968");
+            if (hop.to === "D") scheduleDuplicate(msg);
+          }
+        }
+      }
+
+      function scheduleDuplicate(msg){
+        /* mesh gossip: a second copy of the same message often arrives late by another path */
+        setTimeout(async function(){
+          var ghost = makePacket(msg, true);
+          await movePacket(ghost, X.C, X.D, 1100);
+          if (NODES.D.seen[msg.id]){
+            stats.dup++; refreshStats();
+            log("dup", "DEDUP", "A gossip copy of <b>#" + msg.id + "</b> reached Phone D by a second path — recognised by ID and dropped. One delivery, zero noise.");
+          }
+          ghost.remove();
+        }, 900);
+      }
+
+      async function arriveGateway(msg, packet){
+        stats.delivered++;
+        msg.deliveredAt = Date.now();
+        stats.latencySum += (msg.deliveredAt - msg.sentAt) / 1000;
+        stats.latencyN++;
+        refreshStats();
+        log("hop", "DELIVERED", "<b>#" + msg.id + "</b> completed the chain A → B → C → D → Gateway in " + ((msg.deliveredAt - msg.sentAt)/1000).toFixed(1) + "s (4 hops).");
+        $("traceMsg").textContent = "#" + msg.id + " · delivered to gateway";
+        if (flags.uplinkDown){
+          NODES.GW.queue++; refreshNode("GW");
+          setNodeState("GW", "Queued", "wait", "#d9930d");
+          log("store", "HELD", "Gateway has no internet yet — <b>#" + msg.id + "</b> is safely queued for delayed synchronisation.");
+          gwPending.push({ msg: msg, packet: packet });
+          packet.setAttribute("transform", "translate(" + (X.GW - 0) + "," + (128 - 34 - gwPending.length * 6) + ")");
+        } else {
+          await flushToCloud(msg, packet);
+        }
+      }
+      async function flushToCloud(msg, packet){
+        setNodeState("GW", "Syncing…", "busy", "#1d63d8");
+        await wait(650);
+        stats.synced++; refreshStats();
+        log("sync", "SYNC", "<b>#" + msg.id + "</b> uploaded from the gateway to responders — delayed synchronisation complete.");
+        setNodeState("GW", "Uplink live", "ok", "#0fa968");
+        if (packet) packet.remove();
+        NODES.GW.relayed++;
+        var sq = $("scrq-GW");
+        refreshNode("GW");
+        var sub = document.querySelectorAll("#nodeGW .scr-sub");
+        if (sub[1]) sub[1].textContent = "synced " + stats.synced;
+      }
+
+      function escapeHtml(s){
+        return s.replace(/[&<>"']/g, function(c){ return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]; });
+      }
+
+      /* ---------------- compose ---------------- */
+      var PRESETS = {
+        en: ["Need drinking water at the shelter", "Road blocked — bridge is unsafe", "Medical help needed, one person injured", "We are safe at the Ward 5 shelter"],
+        ne: ["आश्रयस्थलमा पिउने पानी चाहियो", "बाटो अवरुद्ध छ — पुल असुरक्षित छ", "चिकित्सा सहायता चाहियो, एक जना घाइते छन्", "हामी वडा ५ को आश्रयस्थलमा सुरक्षित छौं"]
+      };
+      var STR = {
+        en: { title:"Compose on Phone A", label:"MESSAGE", send:"Send into the mesh →", pri:["Routine","Urgent","SOS"], priLabel:"PRIORITY" },
+        ne: { title:"फोन A मा सन्देश लेख्नुहोस्", label:"सन्देश", send:"मेसमा पठाउनुहोस् →", pri:["सामान्य","जरुरी","SOS"], priLabel:"प्राथमिकता" }
+      };
+      function renderPresets(){
+        var box = $("presets"); box.innerHTML = "";
+        PRESETS[lang].forEach(function(p){
+          var b = document.createElement("button");
+          b.type = "button"; b.className = "preset"; b.textContent = p;
+          b.addEventListener("click", function(){ $("msgInput").value = p; $("msgInput").focus(); });
+          box.appendChild(b);
+        });
+      }
+      function setLang(l){
+        lang = l;
+        $("langEn").setAttribute("aria-pressed", l === "en");
+        $("langNe").setAttribute("aria-pressed", l === "ne");
+        var s = STR[l];
+        $("composeTitle").textContent = s.title;
+        $("msgLabel").textContent = s.label;
+        $("priLabel").textContent = s.priLabel;
+        $("sendBtn").textContent = s.send;
+        document.querySelectorAll(".seg button").forEach(function(b, i){ b.textContent = s.pri[i]; });
+        renderPresets();
+      }
+      $("langEn").addEventListener("click", function(){ setLang("en"); });
+      $("langNe").addEventListener("click", function(){ setLang("ne"); });
+      renderPresets();
+
+      document.querySelectorAll(".seg button").forEach(function(b){
+        b.addEventListener("click", function(){
+          priority = b.getAttribute("data-pri");
+          document.querySelectorAll(".seg button").forEach(function(x){ x.setAttribute("aria-pressed", x === b); });
+        });
+      });
+
+      $("sendBtn").addEventListener("click", function(){
+        var text = $("msgInput").value.trim();
+        if (!text){ $("msgInput").focus(); return; }
+        msgSeq++;
+        var msg = {
+          id: "ML-" + (1040 + msgSeq * 7) + "-" + msgSeq,
+          short: "M" + msgSeq,
+          text: text, priority: priority, sentAt: Date.now()
+        };
+        NODES.A.seen[msg.id] = true;
+        NODES.A.relayed++; refreshNode("A");
+        stats.sent++; refreshStats();
+        runJourney(msg);
+      });
+
+      /* ---------------- scenario toggles ---------------- */
+      function wireToggle(id, fn){
+        var el = $(id);
+        el.addEventListener("click", function(){
+          var on = el.getAttribute("aria-pressed") !== "true";
+          el.setAttribute("aria-pressed", on);
+          fn(on);
+        });
+      }
+      wireToggle("tglC", function(on){
+        flags.cDown = on;
+        $("nodeC").classList.toggle("offline", on);
+        $("linkCD").classList.toggle("down", on);
+        $("linkBC").classList.toggle("down", on);
+        if (on){
+          setNodeState("C", "OFFLINE", "off", "#cf352a");
+          log("sys", "NODE DOWN", "Phone C (Mina) dropped off the mesh — battery dead. Phones before it will store messages and wait.");
+        } else {
+          setNodeState("C", "Listening", "ok", "#0fa968");
+          log("sys", "NODE UP", "Phone C rejoined the mesh. Held messages resume their journey automatically.");
+        }
+      });
+      wireToggle("tglUplink", async function(on){
+        flags.uplinkDown = on;
+        if (on){
+          setNodeState("GW", "Uplink down", "off", "#cf352a");
+          var scr = $("scr-GW"); if (scr) scr.textContent = "Uplink down";
+          log("sys", "UPLINK DOWN", "The gateway lost its internet link. Deliveries continue — they will queue here and sync when it returns.");
+        } else {
+          setNodeState("GW", "Uplink live", "ok", "#0fa968");
+          log("sys", "UPLINK UP", "Gateway internet restored — flushing " + gwPending.length + " queued message(s) in priority order.");
+          var pending = gwPending.slice(); gwPending = [];
+          var order = { sos:0, urgent:1, routine:2 };
+          pending.sort(function(a, b){ return order[a.msg.priority] - order[b.msg.priority]; });
+          for (var i = 0; i < pending.length; i++){
+            NODES.GW.queue--; refreshNode("GW");
+            await flushToCloud(pending[i].msg, pending[i].packet);
+          }
+          NODES.GW.queue = 0; refreshNode("GW");
+        }
+      });
+      wireToggle("tglEco", function(on){
+        flags.eco = on;
+        log("sys", on ? "ECO ON" : "ECO OFF", on
+          ? "Eco relay mode: radios batch their wake-ups. Hops run slower; battery drain per relay drops to near zero."
+          : "Eco relay mode off: radios stay awake, hops at full speed, normal battery drain.");
+      });
+
+      refreshStats();
+    })();
+    </script>
+  </body>
+</html>
